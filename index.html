@@ -134,6 +134,182 @@
       background-color: #fef3c7 !important;
       transform: scale(1.04);
     }
+
+    /* 時鐘與天氣小工具樣式 */
+    .desk-widget {
+      --w-surface: #1e293b;
+      --w-surface-2: #0f172a;
+      --w-text: #f8fafc;
+      --w-muted: #94a3b8;
+      --w-border: rgba(148, 163, 184, 0.22);
+      --w-accent: #38bdf8;
+      --w-accent-soft: rgba(56, 189, 248, 0.14);
+      --w-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      width: 100%;
+      max-width: 320px;
+      background: var(--w-surface);
+      color: var(--w-text);
+      border: 1px solid var(--w-border);
+      border-radius: 16px;
+      box-shadow: var(--w-shadow);
+      overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .desk-widget[data-widget-theme="light"] {
+      --w-surface: #ffffff;
+      --w-surface-2: #f8fafc;
+      --w-text: #0f172a;
+      --w-muted: #64748b;
+      --w-border: rgba(15, 23, 42, 0.12);
+      --w-accent: #0284c7;
+      --w-accent-soft: rgba(2, 132, 199, 0.1);
+      --w-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .widget-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--w-border);
+      background: var(--w-surface-2);
+    }
+
+    .widget-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .widget-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      color: var(--w-muted);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      color: var(--w-text);
+      border-color: var(--w-accent);
+      background: var(--w-accent-soft);
+    }
+
+    .widget-body {
+      padding: 12px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .desk-widget.is-collapsed .widget-body {
+      display: none;
+    }
+
+    .desk-widget.is-collapsed .widget-header {
+      border-bottom: none;
+    }
+
+    .clock-box,
+    .weather-box {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--w-surface-2);
+      border: 1px solid var(--w-border);
+      display: grid;
+      gap: 8px;
+    }
+
+    .clock-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--w-muted);
+    }
+
+    .clock-time {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+      line-height: 1.2;
+    }
+
+    .clock-period {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--w-accent);
+      margin-left: 6px;
+    }
+
+    .weather-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .city-select {
+      background: var(--w-surface);
+      color: var(--w-text);
+      border: 1px solid var(--w-border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .weather-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .weather-temp-group {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .weather-icon {
+      font-size: 1.7rem;
+      line-height: 1;
+    }
+
+    .weather-temp {
+      font-size: 1.55rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .weather-desc {
+      font-size: 0.82rem;
+      color: var(--w-muted);
+      text-align: right;
+    }
+
+    .weather-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--w-muted);
+      border-top: 1px solid var(--w-border);
+      padding-top: 8px;
+    }
   </style>
 </head>
 <body class="bg-[#FDFBF7] text-slate-800 font-sans antialiased">
@@ -188,6 +364,47 @@
       '被討厭的勇氣：阿德勒心理學'
     ]);
 
+    const CITIES = {
+      hsinchu:   { name: "新竹市", lat: 24.8138, lon: 120.9675 },
+      taipei:    { name: "台北市", lat: 25.0330, lon: 121.5654 },
+      taichung:  { name: "台中市", lat: 24.1477, lon: 120.6736 },
+      kaohsiung: { name: "高雄市", lat: 22.6273, lon: 120.3014 },
+      tokyo:     { name: "東京",   lat: 35.6762, lon: 139.6503 },
+      kumamoto:  { name: "熊本",   lat: 32.7898, lon: 130.7417 }
+    };
+
+    const WEATHER_CODE_MAP = {
+      0:  ["☀️", "晴朗"],
+      1:  ["🌤️", "大致晴朗"],
+      2:  ["⛅", "局部多雲"],
+      3:  ["☁️", "陰天"],
+      45: ["🌫️", "有霧"],
+      48: ["🌫️", "霧淞"],
+      51: ["🌦️", "毛毛雨"],
+      53: ["🌦️", "中度毛毛雨"],
+      55: ["🌧️", "濃毛毛雨"],
+      61: ["🌦️", "小雨"],
+      63: ["🌧️", "中雨"],
+      65: ["🌧️", "大雨"],
+      71: ["🌨️", "小雪"],
+      73: ["🌨️", "中雪"],
+      75: ["❄️", "大雪"],
+      80: ["🌦️", "陣雨"],
+      81: ["🌧️", "中陣雨"],
+      82: ["⛈️", "強陣雨"],
+      95: ["⛈️", "雷雨"],
+      96: ["⛈️", "雷雨伴隨冰雹"],
+      99: ["⛈️", "強雷雨伴隨冰雹"]
+    };
+
+    const STORAGE_KEYS = {
+      theme: "shelf_widget_theme",
+      collapsed: "shelf_widget_collapsed",
+      is24h: "shelf_widget_is24h",
+      city: "shelf_widget_city",
+      weatherCache: "shelf_widget_weather_cache"
+    };
+
     const normalizeTitle = (name = '') =>
       name
         .replace(/\.pdf$/i, '')
@@ -223,7 +440,216 @@
 
     const pdfDocCache = new Map();
 
-    // 連續垂直捲動式 PDF 檢視器：所有頁面依序渲染，支援滑鼠滾輪上下翻頁與自動追蹤目前頁碼
+    // 時鐘與天氣看板小工具元件
+    function ClockWeatherWidget() {
+      const [widgetTheme, setWidgetTheme] = useState(
+        () => (localStorage.getItem(STORAGE_KEYS.theme) === "light" ? "light" : "dark")
+      );
+      const [collapsed, setCollapsed] = useState(
+        () => localStorage.getItem(STORAGE_KEYS.collapsed) === "true"
+      );
+      const [is24Hour, setIs24Hour] = useState(
+        () => localStorage.getItem(STORAGE_KEYS.is24h) !== "false"
+      );
+      const [cityKey, setCityKey] = useState(() => {
+        const saved = localStorage.getItem(STORAGE_KEYS.city) || "hsinchu";
+        return CITIES[saved] ? saved : "hsinchu";
+      });
+      const [now, setNow] = useState(() => new Date());
+      const [weatherState, setWeatherState] = useState({
+        icon: "⛅",
+        temp: "--°C",
+        desc: "載入中...",
+        humidity: "濕度 --%",
+        wind: "風速 -- km/h",
+        updated: "--:--"
+      });
+
+      useEffect(() => {
+        const timer = setInterval(() => setNow(new Date()), 1000);
+        return () => clearInterval(timer);
+      }, []);
+
+      const applyWeatherPayload = (payload, timeLabel, offlineSuffix = "") => {
+        const code = payload?.weather_code ?? 2;
+        const [icon, desc] = WEATHER_CODE_MAP[code] || ["🌡️", "一般天氣"];
+        setWeatherState({
+          icon,
+          temp: payload?.temperature_2m !== undefined ? `${Math.round(payload.temperature_2m)}°C` : "--°C",
+          desc: `${desc}${offlineSuffix}`,
+          humidity: `濕度 ${payload?.relative_humidity_2m ?? "--"}%`,
+          wind: `風速 ${Math.round(payload?.wind_speed_10m ?? 0)} km/h`,
+          updated: timeLabel
+        });
+      };
+
+      const fetchWeather = async (targetCityKey, force = false) => {
+        const city = CITIES[targetCityKey] || CITIES.hsinchu;
+        const cacheKey = `${STORAGE_KEYS.weatherCache}_${targetCityKey}`;
+        const nowMs = Date.now();
+        const cacheTTL = 20 * 60 * 1000;
+
+        try {
+          const rawCache = localStorage.getItem(cacheKey);
+          if (!force && rawCache) {
+            const parsed = JSON.parse(rawCache);
+            if (nowMs - parsed.timestamp < cacheTTL) {
+              applyWeatherPayload(parsed.data, parsed.timeLabel);
+              return;
+            }
+          }
+
+          setWeatherState((prev) => ({ ...prev, desc: "更新中..." }));
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error("Weather request failed");
+
+          const json = await res.json();
+          const current = json.current;
+          const d = new Date();
+          const timeLabel = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+          applyWeatherPayload(current, timeLabel);
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({
+              timestamp: nowMs,
+              timeLabel,
+              data: current
+            })
+          );
+        } catch (_) {
+          const rawCache = localStorage.getItem(cacheKey);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            applyWeatherPayload(parsed.data, `${parsed.timeLabel} (快取)`, " · 離線顯示");
+          } else {
+            setWeatherState((prev) => ({ ...prev, desc: "暫時無法取得天氣" }));
+          }
+        }
+      };
+
+      useEffect(() => {
+        fetchWeather(cityKey, false);
+      }, [cityKey]);
+
+      const toggleTheme = () => {
+        const next = widgetTheme === "dark" ? "light" : "dark";
+        setWidgetTheme(next);
+        localStorage.setItem(STORAGE_KEYS.theme, next);
+      };
+
+      const toggleCollapsed = () => {
+        const next = !collapsed;
+        setCollapsed(next);
+        localStorage.setItem(STORAGE_KEYS.collapsed, String(next));
+      };
+
+      const toggleFormat = () => {
+        const next = !is24Hour;
+        setIs24Hour(next);
+        localStorage.setItem(STORAGE_KEYS.is24h, String(next));
+      };
+
+      const handleCityChange = (e) => {
+        const nextCity = e.target.value;
+        setCityKey(nextCity);
+        localStorage.setItem(STORAGE_KEYS.city, nextCity);
+      };
+
+      const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      const dateStr = `${yyyy}-${mm}-${dd} (週${weekdays[now.getDay()]})`;
+
+      const sec = String(now.getSeconds()).padStart(2, "0");
+      const min = String(now.getMinutes()).padStart(2, "0");
+      const rawHour = now.getHours();
+      const timeStr = is24Hour
+        ? `${String(rawHour).padStart(2, "0")}:${min}:${sec}`
+        : `${String(rawHour % 12 || 12).padStart(2, "0")}:${min}:${sec}`;
+      const periodStr = is24Hour ? "" : rawHour >= 12 ? "PM" : "AM";
+
+      return (
+        <aside
+          className={`desk-widget ${collapsed ? "is-collapsed" : ""}`}
+          data-widget-theme={widgetTheme}
+          aria-label="時鐘與天氣小工具"
+        >
+          <div className="widget-header">
+            <div className="widget-title">
+              <span>看板小工具</span>
+            </div>
+            <div className="widget-actions">
+              <button onClick={toggleTheme} className="icon-btn" type="button" title="切換深色/淺色模式">
+                {widgetTheme === "dark" ? "淺色" : "深色"}
+              </button>
+              <button
+                onClick={toggleCollapsed}
+                className="icon-btn"
+                type="button"
+                aria-expanded={!collapsed}
+                title="收合或展開"
+              >
+                {collapsed ? "展開" : "收合"}
+              </button>
+            </div>
+          </div>
+
+          <div className="widget-body">
+            <section className="clock-box">
+              <div className="clock-top">
+                <span>{dateStr}</span>
+                <button onClick={toggleFormat} className="icon-btn" type="button">
+                  {is24Hour ? "12H" : "24H"}
+                </button>
+              </div>
+              <div>
+                <span className="clock-time">{timeStr}</span>
+                {periodStr && <span className="clock-period">{periodStr}</span>}
+              </div>
+            </section>
+
+            <section className="weather-box">
+              <div className="weather-top">
+                <select value={cityKey} onChange={handleCityChange} className="city-select" aria-label="選擇城市">
+                  <option value="hsinchu">新竹市</option>
+                  <option value="taipei">台北市</option>
+                  <option value="taichung">台中市</option>
+                  <option value="kaohsiung">高雄市</option>
+                  <option value="tokyo">東京</option>
+                  <option value="kumamoto">熊本</option>
+                </select>
+                <button
+                  onClick={() => fetchWeather(cityKey, true)}
+                  className="icon-btn"
+                  type="button"
+                  title="立即更新天氣"
+                >
+                  更新
+                </button>
+              </div>
+
+              <div className="weather-main">
+                <div className="weather-temp-group">
+                  <span className="weather-icon">{weatherState.icon}</span>
+                  <span className="weather-temp">{weatherState.temp}</span>
+                </div>
+                <div className="weather-desc">{weatherState.desc}</div>
+              </div>
+
+              <div className="weather-meta">
+                <span>{weatherState.humidity}</span>
+                <span>{weatherState.wind}</span>
+                <span>{weatherState.updated}</span>
+              </div>
+            </section>
+          </div>
+        </aside>
+      );
+    }
+
     function PdfContinuousViewer({
       bookId,
       sourceData,
@@ -363,7 +789,6 @@
         };
       }, [pageCount, scale]);
 
-      // 監聽滑鼠滾輪／捲動位置，自動回報目前瀏覽到的頁碼
       useEffect(() => {
         const scrollEl = scrollContainerRef?.current;
         const container = pagesContainerRef.current;
@@ -1060,214 +1485,220 @@
             </div>
           )}
 
-          <main className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
-            <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-3">
-              <div className="flex flex-wrap justify-between items-center gap-3">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜尋書名或分類..."
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-800 min-w-[240px]"
-                />
-
-                <form onSubmit={handleAddCategory} className="flex items-center gap-2">
+          <div className="flex-1 max-w-7xl w-full mx-auto p-6 flex flex-col lg:flex-row items-start gap-6">
+            <main className="flex-1 w-full space-y-6">
+              <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-3">
+                <div className="flex flex-wrap justify-between items-center gap-3">
                   <input
                     type="text"
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="新增分類名稱..."
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-800"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="搜尋書名或分類..."
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-800 min-w-[240px]"
                   />
+
+                  <form onSubmit={handleAddCategory} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="新增分類名稱..."
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-800"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold"
+                    >
+                      + 新增分類
+                    </button>
+                  </form>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
-                    type="submit"
-                    className="px-3 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold"
+                    onClick={() => setCategoryFilter('All')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                      categoryFilter === 'All'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
                   >
-                    + 新增分類
+                    全部書本 ({books.length})
                   </button>
-                </form>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  onClick={() => setCategoryFilter('All')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                    categoryFilter === 'All'
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  全部書本 ({books.length})
-                </button>
-
-                {categories.map((cat) => {
-                  const count = books.filter((b) => (b.category || '未分類') === cat).length;
-                  const isActiveFilter = categoryFilter === cat;
-                  const isDropTarget = dragOverCategory === cat;
-                  return (
-                    <div
-                      key={cat}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setDragOverCategory(cat);
-                      }}
-                      onDragLeave={() => setDragOverCategory(null)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const droppedId = e.dataTransfer.getData('text/plain') || draggedBookId;
-                        assignBookCategory(droppedId, cat);
-                        setDragOverCategory(null);
-                        setDraggedBookId(null);
-                      }}
-                      onClick={() => setCategoryFilter(cat)}
-                      className={`cursor-pointer select-none px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
-                        isDropTarget
-                          ? 'drop-zone-active border-amber-600 text-amber-950'
-                          : isActiveFilter
-                          ? 'bg-amber-900 text-white border-amber-900'
-                          : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
-                      }`}
-                      title="點擊篩選分類，或將書本拖曳至此完成分類"
-                    >
-                      📁 {cat} ({count})
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {activeTab === 'shelf' && (
-              <div className="bg-[#EFE6D5] p-8 rounded-3xl border-4 border-[#C8B190] shadow-2xl">
-                <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-bold text-amber-900/75 uppercase tracking-wider mb-6">
-                  <span>PDF SMART WOODEN BOOKSHELF • 單擊閱讀 PDF・雙擊更改書名・拖曳至上方分類</span>
-                  <span>來源資料夾：github.com/{GITHUB_OWNER}/{GITHUB_REPO}/tree/{GITHUB_BRANCH}/{GITHUB_FOLDER}</span>
+                  {categories.map((cat) => {
+                    const count = books.filter((b) => (b.category || '未分類') === cat).length;
+                    const isActiveFilter = categoryFilter === cat;
+                    const isDropTarget = dragOverCategory === cat;
+                    return (
+                      <div
+                        key={cat}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragOverCategory(cat);
+                        }}
+                        onDragLeave={() => setDragOverCategory(null)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const droppedId = e.dataTransfer.getData('text/plain') || draggedBookId;
+                          assignBookCategory(droppedId, cat);
+                          setDragOverCategory(null);
+                          setDraggedBookId(null);
+                        }}
+                        onClick={() => setCategoryFilter(cat)}
+                        className={`cursor-pointer select-none px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                          isDropTarget
+                            ? 'drop-zone-active border-amber-600 text-amber-950'
+                            : isActiveFilter
+                            ? 'bg-amber-900 text-white border-amber-900'
+                            : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
+                        }`}
+                        title="點擊篩選分類，或將書本拖曳至此完成分類"
+                      >
+                        📁 {cat} ({count})
+                      </div>
+                    );
+                  })}
                 </div>
+              </div>
 
-                {filteredBooks.length === 0 ? (
-                  <div className="bg-white/80 rounded-2xl p-12 text-center space-y-3 border border-amber-200">
-                    <div className="text-4xl">📚</div>
-                    <div className="font-bold text-slate-800">書櫃目前沒有 PDF 書籍</div>
-                    <p className="text-xs text-slate-500">
-                      點擊右上角「上傳 PDF」匯入本機檔案，或按「一鍵讀取 GitHub PDF」同步 `BOOK` 資料夾。
-                    </p>
+              {activeTab === 'shelf' && (
+                <div className="bg-[#EFE6D5] p-8 rounded-3xl border-4 border-[#C8B190] shadow-2xl">
+                  <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-bold text-amber-900/75 uppercase tracking-wider mb-6">
+                    <span>PDF SMART WOODEN BOOKSHELF • 單擊閱讀 PDF・雙擊更改書名・拖曳至上方分類</span>
+                    <span>來源資料夾：github.com/{GITHUB_OWNER}/{GITHUB_REPO}/tree/{GITHUB_BRANCH}/{GITHUB_FOLDER}</span>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8">
-                    {filteredBooks.map((book) => {
-                      const isDragging = draggedBookId === book.id;
-                      const isSettling = settledBookId === book.id;
-                      return (
-                        <div
-                          key={book.id}
-                          draggable
-                          onDragStart={(e) => {
-                            setDraggedBookId(book.id);
-                            e.dataTransfer.setData('text/plain', book.id);
-                          }}
-                          onDragEnd={() => {
-                            const releasedId = draggedBookId;
-                            setDraggedBookId(null);
-                            setDragOverCategory(null);
-                            if (releasedId) triggerBookSettle(releasedId);
-                          }}
-                          onClick={() => openPdfReader(book)}
-                          onDoubleClick={(e) => openRenameModal(e, book)}
-                          className="book-3d-wrapper group relative cursor-pointer flex flex-col items-center"
-                          title="單擊開啟 PDF 閱讀｜雙擊修改書名｜拖曳至分類標籤"
-                        >
-                          <div className="relative">
-                            <div
-                              className={`book-3d-card w-44 h-60 rounded-r-xl rounded-l-md bg-gradient-to-br ${book.coverColor} pl-6 pr-4 py-4 flex flex-col justify-between text-white border border-black/25 relative ${
-                                isDragging ? 'is-dragging' : ''
-                              } ${isSettling ? 'book-settle-anim' : ''}`}
-                            >
-                              <div className="flex justify-between items-start gap-1 z-10">
-                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/45 font-bold truncate">
-                                  {book.sourceType || 'PDF'}
-                                </span>
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 truncate shadow-sm">
-                                  {book.category || '未分類'}
-                                </span>
-                              </div>
 
-                              <div className="z-10 my-auto">
-                                <h3 className="font-extrabold text-sm leading-snug break-words drop-shadow-sm">
-                                  {book.title}
-                                </h3>
-                                <p className="text-[10px] text-white/75 mt-1">
-                                  {isDragging ? '正在拿取書本...' : '雙擊可重新命名'}
-                                </p>
-                              </div>
-
-                              <div className="z-10 pt-2 border-t border-white/20 flex justify-between items-center text-[10px]">
-                                <span>進度: {book.progress || 0}%</span>
-                                <span className="underline font-bold">開啟 PDF</span>
-                              </div>
-                            </div>
-                            <div className="book-pages-right" />
-                            <div className="book-pages-bottom" />
-                          </div>
-
+                  {filteredBooks.length === 0 ? (
+                    <div className="bg-white/80 rounded-2xl p-12 text-center space-y-3 border border-amber-200">
+                      <div className="text-4xl">📚</div>
+                      <div className="font-bold text-slate-800">書櫃目前沒有 PDF 書籍</div>
+                      <p className="text-xs text-slate-500">
+                        點擊右上角「上傳 PDF」匯入本機檔案，或按「一鍵讀取 GitHub PDF」同步 `BOOK` 資料夾。
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+                      {filteredBooks.map((book) => {
+                        const isDragging = draggedBookId === book.id;
+                        const isSettling = settledBookId === book.id;
+                        return (
                           <div
-                            className={`w-full h-3.5 bg-[#A88757] rounded-full shadow-inner mt-3 border-b border-[#7B613D] transition-all duration-200 ${
-                              isDragging ? 'opacity-50 scale-x-95' : 'opacity-100'
-                            }`}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+                            key={book.id}
+                            draggable
+                            onDragStart={(e) => {
+                              setDraggedBookId(book.id);
+                              e.dataTransfer.setData('text/plain', book.id);
+                            }}
+                            onDragEnd={() => {
+                              const releasedId = draggedBookId;
+                              setDraggedBookId(null);
+                              setDragOverCategory(null);
+                              if (releasedId) triggerBookSettle(releasedId);
+                            }}
+                            onClick={() => openPdfReader(book)}
+                            onDoubleClick={(e) => openRenameModal(e, book)}
+                            className="book-3d-wrapper group relative cursor-pointer flex flex-col items-center"
+                            title="單擊開啟 PDF 閱讀｜雙擊修改書名｜拖曳至分類標籤"
+                          >
+                            <div className="relative">
+                              <div
+                                className={`book-3d-card w-44 h-60 rounded-r-xl rounded-l-md bg-gradient-to-br ${book.coverColor} pl-6 pr-4 py-4 flex flex-col justify-between text-white border border-black/25 relative ${
+                                  isDragging ? 'is-dragging' : ''
+                                } ${isSettling ? 'book-settle-anim' : ''}`}
+                              >
+                                <div className="flex justify-between items-start gap-1 z-10">
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/45 font-bold truncate">
+                                    {book.sourceType || 'PDF'}
+                                  </span>
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 truncate shadow-sm">
+                                    {book.category || '未分類'}
+                                  </span>
+                                </div>
 
-            {activeTab === 'catalog' && (
-              <div className="bg-white rounded-2xl border border-amber-200 p-6">
-                <h3 className="font-bold text-slate-900 text-lg mb-4">PDF 電子書目錄清單（{filteredBooks.length} 本）</h3>
-                <div className="space-y-3">
-                  {filteredBooks.map((b) => (
-                    <div
-                      key={b.id}
-                      onDoubleClick={(e) => openRenameModal(e, b)}
-                      className="p-3.5 bg-slate-50 hover:bg-amber-50/60 rounded-xl flex flex-wrap justify-between items-center gap-3 border border-slate-100"
-                    >
-                      <div>
-                        <div className="font-bold text-sm text-slate-900">{b.title}</div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          分類：{b.category || '未分類'} | 來源：{b.sourceType || 'PDF'} | 進度：{b.progress || 0}%（雙擊書列可改名）
+                                <div className="z-10 my-auto">
+                                  <h3 className="font-extrabold text-sm leading-snug break-words drop-shadow-sm">
+                                    {book.title}
+                                  </h3>
+                                  <p className="text-[10px] text-white/75 mt-1">
+                                    {isDragging ? '正在拿取書本...' : '雙擊可重新命名'}
+                                  </p>
+                                </div>
+
+                                <div className="z-10 pt-2 border-t border-white/20 flex justify-between items-center text-[10px]">
+                                  <span>進度: {book.progress || 0}%</span>
+                                  <span className="underline font-bold">開啟 PDF</span>
+                                </div>
+                              </div>
+                              <div className="book-pages-right" />
+                              <div className="book-pages-bottom" />
+                            </div>
+
+                            <div
+                              className={`w-full h-3.5 bg-[#A88757] rounded-full shadow-inner mt-3 border-b border-[#7B613D] transition-all duration-200 ${
+                                isDragging ? 'opacity-50 scale-x-95' : 'opacity-100'
+                              }`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'catalog' && (
+                <div className="bg-white rounded-2xl border border-amber-200 p-6">
+                  <h3 className="font-bold text-slate-900 text-lg mb-4">PDF 電子書目錄清單（{filteredBooks.length} 本）</h3>
+                  <div className="space-y-3">
+                    {filteredBooks.map((b) => (
+                      <div
+                        key={b.id}
+                        onDoubleClick={(e) => openRenameModal(e, b)}
+                        className="p-3.5 bg-slate-50 hover:bg-amber-50/60 rounded-xl flex flex-wrap justify-between items-center gap-3 border border-slate-100"
+                      >
+                        <div>
+                          <div className="font-bold text-sm text-slate-900">{b.title}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">
+                            分類：{b.category || '未分類'} | 來源：{b.sourceType || 'PDF'} | 進度：{b.progress || 0}%（雙擊書列可改名）
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={b.category || '未分類'}
+                            onChange={(e) => assignBookCategory(b.id, e.target.value)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold"
+                          >
+                            {categories.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            onClick={(e) => openRenameModal(e, b)}
+                            className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-bold"
+                          >
+                            改名
+                          </button>
+                          <button
+                            onClick={() => openPdfReader(b)}
+                            className="px-3.5 py-1.5 bg-amber-900 hover:bg-amber-950 text-white rounded-lg text-xs font-bold"
+                          >
+                            全螢幕閱讀
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={b.category || '未分類'}
-                          onChange={(e) => assignBookCategory(b.id, e.target.value)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold"
-                        >
-                          {categories.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          onClick={(e) => openRenameModal(e, b)}
-                          className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-bold"
-                        >
-                          改名
-                        </button>
-                        <button
-                          onClick={() => openPdfReader(b)}
-                          className="px-3.5 py-1.5 bg-amber-900 hover:bg-amber-950 text-white rounded-lg text-xs font-bold"
-                        >
-                          全螢幕閱讀
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-          </main>
+              )}
+            </main>
+
+            <div className="w-full lg:w-auto lg:sticky lg:top-24 flex justify-center">
+              <ClockWeatherWidget />
+            </div>
+          </div>
 
           {renamingBook && (
             <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
