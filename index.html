@@ -8,19 +8,19 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- React & ReactDOM -->
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react.development.js"></script>
+  <!-- React & ReactDOM (via jsDelivr CORS-friendly CDN) -->
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 
   <!-- Babel for JSX -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.0/babel.min.js"></script>
 
   <!-- PDF.js for Canvas Page Rendering & Page Count -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 
   <!-- jsPDF & AutoTable for PDF Booklist Export -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 
   <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -47,7 +47,7 @@
 
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
     }
 
     const firebaseConfig = {
@@ -107,7 +107,7 @@
       return result;
     };
 
-    function PdfCanvasViewer({ sourceData, pageNum, setPageNum, totalPages, setTotalPages, scale }) {
+    function PdfCanvasViewer({ sourceData, pageNum, setTotalPages, scale }) {
       const canvasRef = useRef(null);
       const pdfDocRef = useRef(null);
       const renderTaskRef = useRef(null);
@@ -132,7 +132,7 @@
             } else if (sourceData?.url) {
               loadingTask = window.pdfjsLib.getDocument({
                 url: sourceData.url,
-                cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+                cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
                 cMapPacked: true
               });
             } else {
@@ -195,7 +195,7 @@
         };
 
         renderPage();
-      }, [pageNum, scale, totalPages]);
+      }, [pageNum, scale]);
 
       if (pdfError) {
         return (
@@ -252,23 +252,19 @@
       const [isSyncingGithub, setIsSyncingGithub] = useState(false);
       const [statusBanner, setStatusBanner] = useState('');
 
-      // Drag & Drop states
       const [draggedBookId, setDraggedBookId] = useState(null);
       const [dragOverCategory, setDragOverCategory] = useState(null);
 
-      // Double-click rename modal states
       const [renamingBook, setRenamingBook] = useState(null);
       const [renameValue, setRenameValue] = useState('');
 
-      // Reader & Fullscreen states
       const [selectedBook, setSelectedBook] = useState(null);
       const [isReaderOpen, setIsReaderOpen] = useState(false);
       const [currentPage, setCurrentPage] = useState(1);
       const [totalPages, setTotalPages] = useState(1);
-      const [zoomScale, setZoomScale] = useState(1.25);
+      const [zoomScale, setZoomScale] = useState(1.2);
       const [isFullscreen, setIsFullscreen] = useState(false);
 
-      // Session fallback for large local PDF files exceeding RTDB node size
       const sessionPdfMapRef = useRef({});
       const fileInputRef = useRef(null);
       const readerContainerRef = useRef(null);
@@ -331,7 +327,6 @@
         if (user) {
           const persistable = cleaned.map((b) => {
             const { pdfBase64, ...rest } = b;
-            // 僅在 Base64 小於約 4MB 時存入 RTDB 避免單節點過大
             if (pdfBase64 && pdfBase64.length < 4_000_000) {
               return { ...rest, pdfBase64 };
             }
@@ -359,7 +354,6 @@
           .catch(() => auth.createUserWithEmailAndPassword('demo@smartbook.com', 'demo123456'));
       };
 
-      // 3. 上傳本機 PDF
       const handlePdfUpload = async (e) => {
         const files = Array.from(e.target.files || []);
         if (!files.length) return;
@@ -413,7 +407,6 @@
         if (fileInputRef.current) fileInputRef.current.value = '';
       };
 
-      // 4 & 5. 一鍵讀取 GitHub BOOK 資料夾 PDF 並自動刪除重複的書
       const handleSyncGithubBooks = async () => {
         setIsSyncingGithub(true);
         setStatusBanner('');
@@ -483,7 +476,6 @@
         }
       };
 
-      // 手動執行全書單去重
       const handleDeduplicateNow = () => {
         const before = books.length;
         const deduped = deduplicateBooks(books);
@@ -491,7 +483,6 @@
         setStatusBanner(`已檢查書單，共移除 ${before - deduped.length} 本重複書籍（目前共 ${deduped.length} 本）。`);
       };
 
-      // 7. 分類管理與拖曳分類
       const handleAddCategory = (e) => {
         e.preventDefault();
         const trimmed = newCategoryName.trim();
@@ -514,7 +505,6 @@
         }
       };
 
-      // 8. 雙擊書本更改書名
       const openRenameModal = (e, book) => {
         e.stopPropagation();
         setRenamingBook(book);
@@ -536,7 +526,6 @@
         setRenameValue('');
       };
 
-      // 6. 一鍵匯出 Excel (CSV) 與 PDF 書單
       const exportToExcel = () => {
         const header = '\uFEFF序號,書名,分類,來源,目前頁數,總頁數,閱讀進度(%),建立日期\n';
         const rows = books
@@ -600,7 +589,6 @@
         doc.save(`SmartBookshelf_List_${new Date().toISOString().slice(0, 10)}.pdf`);
       };
 
-      // 開啟 PDF 電子書閱讀器
       const openPdfReader = (book) => {
         setSelectedBook(book);
         setCurrentPage(book.currentPage || 1);
@@ -729,7 +717,6 @@
 
       return (
         <div className="min-h-screen bg-[#FDFBF7] flex flex-col">
-          {/* 隱藏的 PDF 上傳輸入框 */}
           <input
             ref={fileInputRef}
             type="file"
@@ -836,7 +823,6 @@
           )}
 
           <main className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
-            {/* 搜尋、分類篩選與新增分類列 */}
             <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-3">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <input
@@ -864,7 +850,6 @@
                 </form>
               </div>
 
-              {/* 拖曳分類 Drop Zones */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   onClick={() => setCategoryFilter('All')}
@@ -1025,7 +1010,6 @@
             )}
           </main>
 
-          {/* 雙擊改名 Modal */}
           {renamingBook && (
             <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
               <form
@@ -1072,7 +1056,6 @@
             </div>
           )}
 
-          {/* PDF 電子書全螢幕閱讀器 */}
           {isReaderOpen && selectedBook && (
             <div
               ref={readerContainerRef}
@@ -1151,8 +1134,6 @@
                 <PdfCanvasViewer
                   sourceData={readerSource}
                   pageNum={currentPage}
-                  setPageNum={handlePageChange}
-                  totalPages={totalPages}
                   setTotalPages={handleTotalPagesLoaded}
                   scale={zoomScale}
                 />
