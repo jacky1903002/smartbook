@@ -181,6 +181,13 @@
       'from-emerald-700 to-teal-950'
     ];
 
+    const LEGACY_MOCK_IDS = new Set(['book-001', 'book-002', 'book-003']);
+    const LEGACY_MOCK_TITLES = new Set([
+      '原子習慣：細微改變帶來巨大成就',
+      'clean code 無瑕的程式碼',
+      '被討厭的勇氣：阿德勒心理學'
+    ]);
+
     const normalizeTitle = (name = '') =>
       name
         .replace(/\.pdf$/i, '')
@@ -188,11 +195,20 @@
         .trim()
         .toLowerCase();
 
-    const deduplicateBooks = (list = []) => {
+    const isLegacyMockBook = (item) => {
+      if (!item) return true;
+      if (LEGACY_MOCK_IDS.has(String(item.id || '').toLowerCase())) return true;
+      const lowerTitle = String(item.title || '').trim().toLowerCase();
+      if (LEGACY_MOCK_TITLES.has(lowerTitle)) return true;
+      if (!item.pdfUrl && !item.pdfBase64 && item.synopsis && item.chapters) return true;
+      return false;
+    };
+
+    const sanitizeAndDeduplicateBooks = (list = []) => {
       const seen = new Set();
       const result = [];
       for (const item of list) {
-        if (!item) continue;
+        if (!item || isLegacyMockBook(item)) continue;
         const keyByUrl = item.pdfUrl ? `url:${item.pdfUrl.toLowerCase()}` : '';
         const keyByTitle = `title:${normalizeTitle(item.title)}`;
         if ((keyByUrl && seen.has(keyByUrl)) || seen.has(keyByTitle)) {
@@ -205,17 +221,23 @@
       return result;
     };
 
-    // 全域快取已載入的 PDFDocumentProxy，避免重複解析與下載
     const pdfDocCache = new Map();
 
-    function PdfCanvasViewer({ bookId, sourceData, pageNum, setTotalPages, scale }) {
-      const canvasRef = useRef(null);
-      const pdfDocRef = useRef(null);
-      const renderTaskRef = useRef(null);
-      const [docReady, setDocReady] = useState(false);
+    // 連續垂直捲動式 PDF 檢視器：所有頁面依序渲染，支援滑鼠滾輪上下翻頁與自動追蹤目前頁碼
+    function PdfContinuousViewer({
+      bookId,
+      sourceData,
+      scale,
+      scrollContainerRef,
+      onPageVisible,
+      setTotalPages
+    }) {
+      const pagesContainerRef = useRef(null);
+      const [pageCount, setPageCount] = useState(0);
       const [loadingDoc, setLoadingDoc] = useState(false);
-      const [loadingPage, setLoadingPage] = useState(false);
+      const [renderingAll, setRenderingAll] = useState(false);
       const [pdfError, setPdfError] = useState('');
+      const pdfDocRef = useRef(null);
 
       const cacheKey = useMemo(() => {
         if (sourceData?.url) return `url:${sourceData.url}`;
@@ -225,8 +247,8 @@
 
       useEffect(() => {
         let cancelled = false;
-        setDocReady(false);
         setPdfError('');
+        setPageCount(0);
         pdfDocRef.current = null;
 
         const loadDocument = async () => {
@@ -238,8 +260,9 @@
           if (cacheKey && pdfDocCache.has(cacheKey)) {
             const cachedDoc = pdfDocCache.get(cacheKey);
             pdfDocRef.current = cachedDoc;
-            setTotalPages(cachedDoc.numPages || 1);
-            setDocReady(true);
+            const total = cachedDoc.numPages || 1;
+            setPageCount(total);
+            setTotalPages(total);
             return;
           }
 
@@ -270,8 +293,9 @@
               pdfDocCache.set(cacheKey, doc);
             }
             pdfDocRef.current = doc;
-            setTotalPages(doc.numPages || 1);
-            setDocReady(true);
+            const total = doc.numPages || 1;
+            setPageCount(total);
+            setTotalPages(total);
           } catch (err) {
             if (!cancelled) {
               setPdfError(`PDF 載入失敗：${err.message || '請確認檔案是否為有效 PDF 或允許跨來源存取'}`);
@@ -288,51 +312,84 @@
       }, [cacheKey, sourceData]);
 
       useEffect(() => {
-        if (!docReady) return;
+        const doc = pdfDocRef.current;
+        const container = pagesContainerRef.current;
+        if (!doc || !container || pageCount <= 0) return;
+
         let cancelled = false;
+        setRenderingAll(true);
 
-        const renderPage = async () => {
-          const doc = pdfDocRef.current;
-          const canvas = canvasRef.current;
-          if (!doc || !canvas) return;
-
-          if (renderTaskRef.current) {
-            try {
-              renderTaskRef.current.cancel();
-            } catch (_) {}
-          }
-
-          setLoadingPage(true);
-          try {
-            const safePage = Math.min(Math.max(1, pageNum), doc.numPages || 1);
-            const page = await doc.getPage(safePage);
+        const renderAllPages = async () => {
+          container.innerHTML = '';
+          for (let p = 1; p <= pageCount; p++) {
             if (cancelled) return;
+            try {
+              const page = await doc.getPage(p);
+              if (cancelled) return;
+              const viewport = page.getViewport({ scale });
 
-            const viewport = page.getViewport({ scale });
-            const context = canvas.getContext('2d', { alpha: false });
-            canvas.height = Math.floor(viewport.height);
-            canvas.width = Math.floor(viewport.width);
+              const wrapper = document.createElement('div');
+              wrapper.className = 'flex flex-col items-center';
+              wrapper.dataset.pageNumber = String(p);
 
-            const renderTask = page.render({
-              canvasContext: context,
-              viewport
-            });
-            renderTaskRef.current = renderTask;
-            await renderTask.promise;
-          } catch (err) {
-            if (!cancelled && err?.name !== 'RenderingCancelledException') {
-              setPdfError(`頁面渲染失敗：${err.message || err}`);
+              const badge = document.createElement('div');
+              badge.className = 'text-[11px] text-slate-400 mb-1.5 font-mono';
+              badge.textContent = `— 第 ${p} / ${pageCount} 頁 —`;
+
+              const canvas = document.createElement('canvas');
+              canvas.className = 'shadow-2xl rounded-lg bg-white max-w-full';
+              canvas.height = Math.floor(viewport.height);
+              canvas.width = Math.floor(viewport.width);
+
+              wrapper.appendChild(badge);
+              wrapper.appendChild(canvas);
+              container.appendChild(wrapper);
+
+              const ctx = canvas.getContext('2d', { alpha: false });
+              await page.render({ canvasContext: ctx, viewport }).promise;
+            } catch (err) {
+              if (!cancelled && err?.name !== 'RenderingCancelledException') {
+                setPdfError(`第 ${p} 頁渲染失敗：${err.message || err}`);
+                break;
+              }
             }
-          } finally {
-            if (!cancelled) setLoadingPage(false);
           }
+          if (!cancelled) setRenderingAll(false);
         };
 
-        renderPage();
+        renderAllPages();
         return () => {
           cancelled = true;
         };
-      }, [docReady, pageNum, scale]);
+      }, [pageCount, scale]);
+
+      // 監聽滑鼠滾輪／捲動位置，自動回報目前瀏覽到的頁碼
+      useEffect(() => {
+        const scrollEl = scrollContainerRef?.current;
+        const container = pagesContainerRef.current;
+        if (!scrollEl || !container || pageCount <= 0) return;
+
+        const handleScroll = () => {
+          const pageEls = Array.from(container.querySelectorAll('[data-page-number]'));
+          if (!pageEls.length) return;
+          const scrollRect = scrollEl.getBoundingClientRect();
+          const anchorY = scrollRect.top + scrollRect.height * 0.25;
+
+          let activePage = 1;
+          for (const el of pageEls) {
+            const rect = el.getBoundingClientRect();
+            if (rect.top <= anchorY) {
+              activePage = Number(el.dataset.pageNumber) || 1;
+            } else {
+              break;
+            }
+          }
+          onPageVisible(activePage, pageCount);
+        };
+
+        scrollEl.addEventListener('scroll', handleScroll, { passive: true });
+        return () => scrollEl.removeEventListener('scroll', handleScroll);
+      }, [pageCount, scale, scrollContainerRef, onPageVisible]);
 
       if (pdfError) {
         return (
@@ -354,16 +411,15 @@
       }
 
       return (
-        <div className="relative flex flex-col items-center">
-          {(loadingDoc || loadingPage) && (
-            <div className="mb-2 px-3 py-1 bg-slate-800 text-amber-200 text-xs rounded-full font-bold">
-              {loadingDoc ? '正在開啟 PDF 文件...' : `正在渲染第 ${pageNum} 頁（${Math.round(scale * 100)}%）...`}
+        <div className="relative flex flex-col items-center w-full">
+          {(loadingDoc || renderingAll) && (
+            <div className="sticky top-2 z-20 mb-4 px-3.5 py-1 bg-slate-800/95 text-amber-200 text-xs rounded-full font-bold shadow">
+              {loadingDoc
+                ? '正在開啟 PDF 文件...'
+                : `正在連續渲染頁面（${Math.round(scale * 100)}%）... 可直接用滑鼠滾輪向下瀏覽`}
             </div>
           )}
-          <canvas
-            ref={canvasRef}
-            className="shadow-2xl rounded-lg bg-white"
-          />
+          <div ref={pagesContainerRef} className="flex flex-col items-center gap-8 w-full" />
         </div>
       );
     }
@@ -400,13 +456,13 @@
       const [isReaderOpen, setIsReaderOpen] = useState(false);
       const [currentPage, setCurrentPage] = useState(1);
       const [totalPages, setTotalPages] = useState(1);
-      // 預設放大倍率 250%
       const [zoomScale, setZoomScale] = useState(2.5);
       const [isFullscreen, setIsFullscreen] = useState(false);
 
       const sessionPdfMapRef = useRef({});
       const fileInputRef = useRef(null);
       const readerContainerRef = useRef(null);
+      const readerScrollRef = useRef(null);
 
       useEffect(() => {
         const unsubscribe = auth.onAuthStateChanged((currentUser) => {
@@ -426,7 +482,11 @@
             const data = snapshot.val();
             if (data) {
               const arr = Array.isArray(data) ? data : Object.values(data);
-              setBooks(deduplicateBooks(arr));
+              const cleaned = sanitizeAndDeduplicateBooks(arr);
+              setBooks(cleaned);
+              if (cleaned.length !== arr.length) {
+                userBooksRef.set(cleaned);
+              }
             } else {
               setBooks([]);
             }
@@ -469,7 +529,7 @@
       };
 
       const saveBooksToDb = (nextBooks, shouldPersist = true) => {
-        const cleaned = deduplicateBooks(nextBooks);
+        const cleaned = sanitizeAndDeduplicateBooks(nextBooks);
         setBooks(cleaned);
         if (user && shouldPersist) {
           const persistable = cleaned.map((b) => {
@@ -482,6 +542,16 @@
           db.ref(`users/${user.uid}/books`).set(persistable);
           setLastSaved(new Date());
         }
+      };
+
+      const handleClearAllBooks = () => {
+        if (!confirm('確定要清空書櫃中所有書籍（包含舊的預設假書）嗎？')) return;
+        setBooks([]);
+        if (user) {
+          db.ref(`users/${user.uid}/books`).set([]);
+          setLastSaved(new Date());
+        }
+        setStatusBanner('已清空所有書籍與預設假書資料。');
       };
 
       const handleAuth = async (e) => {
@@ -520,7 +590,6 @@
           const blobUrl = URL.createObjectURL(file);
           const id = `pdf-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`;
 
-          // 先建立 Blob URL 立即可讀，背景再轉 Base64 供 Firebase 同步
           sessionPdfMapRef.current[id] = { blobUrl, base64: '' };
 
           addedBooks.push({
@@ -548,7 +617,9 @@
               db.ref(`users/${user.uid}/books`).once('value', (snap) => {
                 const current = snap.val();
                 const list = Array.isArray(current) ? current : Object.values(current || {});
-                const next = list.map((item) => (item.id === id ? { ...item, pdfBase64: base64 } : item));
+                const next = sanitizeAndDeduplicateBooks(
+                  list.map((item) => (item.id === id ? { ...item, pdfBase64: base64 } : item))
+                );
                 db.ref(`users/${user.uid}/books`).set(next);
               });
             }
@@ -616,12 +687,12 @@
           });
 
           const beforeCount = merged.length;
-          const finalBooks = deduplicateBooks(merged);
+          const finalBooks = sanitizeAndDeduplicateBooks(merged);
           const removedDuplicates = beforeCount - finalBooks.length;
 
           saveBooksToDb(finalBooks);
           setStatusBanner(
-            `GitHub 同步完成：掃描 ${pdfEntries.length} 個 PDF，新增 ${newlyAdded} 本，自動移除 ${removedDuplicates} 本重複書本。`
+            `GitHub 同步完成：掃描 ${pdfEntries.length} 個 PDF，新增 ${newlyAdded} 本，自動移除 ${removedDuplicates} 本重複或假書。`
           );
         } catch (err) {
           setStatusBanner(`GitHub 同步失敗：${err.message}`);
@@ -632,9 +703,9 @@
 
       const handleDeduplicateNow = () => {
         const before = books.length;
-        const deduped = deduplicateBooks(books);
+        const deduped = sanitizeAndDeduplicateBooks(books);
         saveBooksToDb(deduped);
-        setStatusBanner(`已檢查書單，共移除 ${before - deduped.length} 本重複書籍（目前共 ${deduped.length} 本）。`);
+        setStatusBanner(`已檢查書單，共移除 ${before - deduped.length} 本重複或假書（目前共 ${deduped.length} 本）。`);
       };
 
       const handleAddCategory = (e) => {
@@ -750,27 +821,32 @@
         setTotalPages(book.totalPages || 1);
         setZoomScale(2.5);
         setIsReaderOpen(true);
+        setTimeout(() => {
+          if (readerScrollRef.current) readerScrollRef.current.scrollTop = 0;
+        }, 0);
       };
 
-      const handlePageChange = (nextPage) => {
-        const clamped = Math.min(Math.max(1, nextPage), totalPages || 1);
-        setCurrentPage(clamped);
-        if (selectedBook) {
-          const pct = totalPages > 0 ? Math.round((clamped / totalPages) * 100) : 0;
-          const updated = books.map((b) =>
-            b.id === selectedBook.id ? { ...b, currentPage: clamped, totalPages, progress: pct } : b
-          );
-          // 翻頁僅更新本地狀態，關閉閱讀器或每 5 頁再寫入 DB 減少延遲
-          saveBooksToDb(updated, clamped % 5 === 0 || clamped === totalPages);
-        }
+      const handlePageVisible = (visiblePage, pagesTotal) => {
+        setCurrentPage((prev) => {
+          if (prev !== visiblePage && selectedBook) {
+            const pct = pagesTotal > 0 ? Math.round((visiblePage / pagesTotal) * 100) : 0;
+            setBooks((currBooks) =>
+              currBooks.map((b) =>
+                b.id === selectedBook.id
+                  ? { ...b, currentPage: visiblePage, totalPages: pagesTotal, progress: pct }
+                  : b
+              )
+            );
+          }
+          return visiblePage;
+        });
       };
 
       const handleTotalPagesLoaded = (num) => {
         setTotalPages(num);
         if (selectedBook && selectedBook.totalPages !== num) {
-          const pct = num > 0 ? Math.round(((currentPage || 1) / num) * 100) : 0;
           const updated = books.map((b) =>
-            b.id === selectedBook.id ? { ...b, totalPages: num, progress: pct } : b
+            b.id === selectedBook.id ? { ...b, totalPages: num } : b
           );
           saveBooksToDb(updated, false);
         }
@@ -926,6 +1002,12 @@
                   className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-xl text-xs font-bold transition"
                 >
                   🧹 清除重複書
+                </button>
+                <button
+                  onClick={handleClearAllBooks}
+                  className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition"
+                >
+                  🗑️ 清空書櫃／假書
                 </button>
                 <button
                   onClick={exportToExcel}
@@ -1242,34 +1324,16 @@
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 bg-amber-600 text-white text-[11px] font-bold rounded">
-                      PDF 電子書
+                      PDF 電子書（滑鼠滾輪上下翻頁）
                     </span>
                     <h3 className="font-bold text-sm md:text-base truncate">{selectedBook.title}</h3>
                   </div>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    分類：{selectedBook.category || '未分類'} • 第 {currentPage} / {totalPages} 頁
+                    分類：{selectedBook.category || '未分類'} • 目前第 {currentPage} / {totalPages} 頁
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                  <button
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage <= 1}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 rounded-lg"
-                  >
-                    ◀ 上一頁
-                  </button>
-                  <span className="px-2 text-slate-300">
-                    {currentPage} / {totalPages}
-                  </span>
-                  <button
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage >= totalPages}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 rounded-lg"
-                  >
-                    下一頁 ▶
-                  </button>
-
                   <button
                     onClick={() => setZoomScale((s) => Math.max(0.5, +(s - 0.25).toFixed(2)))}
                     className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg"
@@ -1325,13 +1389,17 @@
                 </div>
               </div>
 
-              <div className="flex-1 overflow-auto p-6 md:p-10 flex justify-center items-start bg-slate-900/90">
-                <PdfCanvasViewer
+              <div
+                ref={readerScrollRef}
+                className="flex-1 overflow-auto p-6 md:p-10 flex justify-center items-start bg-slate-900/90"
+              >
+                <PdfContinuousViewer
                   bookId={selectedBook.id}
                   sourceData={readerSource}
-                  pageNum={currentPage}
-                  setTotalPages={handleTotalPagesLoaded}
                   scale={zoomScale}
+                  scrollContainerRef={readerScrollRef}
+                  onPageVisible={handlePageVisible}
+                  setTotalPages={handleTotalPagesLoaded}
                 />
               </div>
             </div>
