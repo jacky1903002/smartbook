@@ -146,7 +146,6 @@
       --w-accent-soft: rgba(56, 189, 248, 0.14);
       --w-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
       width: 100%;
-      max-width: 300px;
       background: var(--w-surface);
       color: var(--w-text);
       border: 1px solid var(--w-border);
@@ -171,14 +170,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 10px 14px;
+      gap: 6px;
+      padding: 10px 12px;
       border-bottom: 1px solid var(--w-border);
       background: var(--w-surface-2);
     }
 
     .widget-title {
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       font-weight: 600;
       letter-spacing: 0.02em;
       display: flex;
@@ -189,7 +188,7 @@
     .widget-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
 
     .icon-btn {
@@ -197,8 +196,8 @@
       color: var(--w-muted);
       border: 1px solid var(--w-border);
       border-radius: 8px;
-      padding: 3px 8px;
-      font-size: 0.75rem;
+      padding: 2px 7px;
+      font-size: 0.72rem;
       cursor: pointer;
       transition: all 0.2s ease;
     }
@@ -210,9 +209,9 @@
     }
 
     .widget-body {
-      padding: 12px;
+      padding: 10px;
       display: grid;
-      gap: 12px;
+      gap: 10px;
     }
 
     .desk-widget.is-collapsed .widget-body {
@@ -225,42 +224,42 @@
 
     .clock-box,
     .weather-box {
-      padding: 10px 12px;
+      padding: 9px 10px;
       border-radius: 12px;
       background: var(--w-surface-2);
       border: 1px solid var(--w-border);
       display: grid;
-      gap: 8px;
+      gap: 6px;
     }
 
     .clock-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       color: var(--w-muted);
     }
 
     .clock-time {
-      font-size: 1.65rem;
+      font-size: 1.45rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
       line-height: 1.2;
     }
 
     .clock-period {
-      font-size: 0.85rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--w-accent);
-      margin-left: 6px;
+      margin-left: 5px;
     }
 
     .weather-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     .city-select {
@@ -268,36 +267,38 @@
       color: var(--w-text);
       border: 1px solid var(--w-border);
       border-radius: 8px;
-      padding: 4px 8px;
-      font-size: 0.8rem;
+      padding: 3px 6px;
+      font-size: 0.76rem;
       cursor: pointer;
+      max-width: 135px;
     }
 
     .weather-main {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
     }
 
     .weather-temp-group {
       display: flex;
       align-items: baseline;
-      gap: 8px;
+      gap: 6px;
     }
 
     .weather-icon {
-      font-size: 1.65rem;
+      font-size: 1.45rem;
       line-height: 1;
     }
 
     .weather-temp {
-      font-size: 1.5rem;
+      font-size: 1.35rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
 
     .weather-desc {
-      font-size: 0.8rem;
+      font-size: 0.76rem;
       color: var(--w-muted);
       text-align: right;
     }
@@ -305,10 +306,10 @@
     .weather-meta {
       display: flex;
       justify-content: space-between;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       color: var(--w-muted);
       border-top: 1px solid var(--w-border);
-      padding-top: 8px;
+      padding-top: 6px;
     }
   </style>
 </head>
@@ -1485,81 +1486,86 @@
           )}
 
           <div className="flex-1 max-w-7xl w-full mx-auto p-6 flex flex-col lg:flex-row items-start gap-6">
-            {/* 左側書本分類欄（隨頁面上下捲動跟隨） */}
-            <aside className="w-full lg:w-60 shrink-0 lg:sticky lg:top-24 z-20 bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-3">
-              <div className="flex items-center justify-between border-b border-amber-100 pb-2">
-                <h2 className="text-xs font-extrabold text-amber-950 uppercase tracking-wider">
-                  🗂️ 書本分類
-                </h2>
-                <span className="text-[11px] text-amber-800/75 font-semibold">可拖曳放入</span>
-              </div>
+            {/* 左側黏性定位欄：上方書本分類 + 正下方看板小工具 */}
+            <div className="w-full lg:w-64 shrink-0 lg:sticky lg:top-24 z-20 space-y-4">
+              <aside className="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                  <h2 className="text-xs font-extrabold text-amber-950 uppercase tracking-wider">
+                    🗂️ 書本分類
+                  </h2>
+                  <span className="text-[11px] text-amber-800/75 font-semibold">可拖曳放入</span>
+                </div>
 
-              <div className="flex lg:flex-col flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setCategoryFilter('All')}
-                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex justify-between items-center ${
-                    categoryFilter === 'All'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <span>全部書本</span>
-                  <span>{books.length}</span>
-                </button>
+                <div className="flex lg:flex-col flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter('All')}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex justify-between items-center ${
+                      categoryFilter === 'All'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    <span>全部書本</span>
+                    <span>{books.length}</span>
+                  </button>
 
-                {categories.map((cat) => {
-                  const count = books.filter((b) => (b.category || '未分類') === cat).length;
-                  const isActiveFilter = categoryFilter === cat;
-                  const isDropTarget = dragOverCategory === cat;
-                  return (
-                    <div
-                      key={cat}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setDragOverCategory(cat);
-                      }}
-                      onDragLeave={() => setDragOverCategory(null)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const droppedId = e.dataTransfer.getData('text/plain') || draggedBookId;
-                        assignBookCategory(droppedId, cat);
-                        setDragOverCategory(null);
-                        setDraggedBookId(null);
-                      }}
-                      onClick={() => setCategoryFilter(cat)}
-                      className={`w-full cursor-pointer select-none px-3 py-2 rounded-xl text-xs font-bold border transition flex justify-between items-center ${
-                        isDropTarget
-                          ? 'drop-zone-active border-amber-600 text-amber-950'
-                          : isActiveFilter
-                          ? 'bg-amber-900 text-white border-amber-900 shadow-sm'
-                          : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
-                      }`}
-                      title="點擊篩選分類，或將書本拖曳至此完成分類"
-                    >
-                      <span className="truncate">📁 {cat}</span>
-                      <span className="ml-2 shrink-0">({count})</span>
-                    </div>
-                  );
-                })}
-              </div>
+                  {categories.map((cat) => {
+                    const count = books.filter((b) => (b.category || '未分類') === cat).length;
+                    const isActiveFilter = categoryFilter === cat;
+                    const isDropTarget = dragOverCategory === cat;
+                    return (
+                      <div
+                        key={cat}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragOverCategory(cat);
+                        }}
+                        onDragLeave={() => setDragOverCategory(null)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const droppedId = e.dataTransfer.getData('text/plain') || draggedBookId;
+                          assignBookCategory(droppedId, cat);
+                          setDragOverCategory(null);
+                          setDraggedBookId(null);
+                        }}
+                        onClick={() => setCategoryFilter(cat)}
+                        className={`w-full cursor-pointer select-none px-3 py-2 rounded-xl text-xs font-bold border transition flex justify-between items-center ${
+                          isDropTarget
+                            ? 'drop-zone-active border-amber-600 text-amber-950'
+                            : isActiveFilter
+                            ? 'bg-amber-900 text-white border-amber-900 shadow-sm'
+                            : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
+                        }`}
+                        title="點擊篩選分類，或將書本拖曳至此完成分類"
+                      >
+                        <span className="truncate">📁 {cat}</span>
+                        <span className="ml-2 shrink-0">({count})</span>
+                      </div>
+                    );
+                  })}
+                </div>
 
-              <form onSubmit={handleAddCategory} className="pt-2 border-t border-amber-100 space-y-2">
-                <input
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="新增分類名稱..."
-                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-800"
-                />
-                <button
-                  type="submit"
-                  className="w-full px-3 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold transition"
-                >
-                  + 新增分類
-                </button>
-              </form>
-            </aside>
+                <form onSubmit={handleAddCategory} className="pt-2 border-t border-amber-100 space-y-2">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="新增分類名稱..."
+                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-800"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full px-3 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold transition"
+                  >
+                    + 新增分類
+                  </button>
+                </form>
+              </aside>
+
+              {/* 看板小工具放在書本分類正下方 */}
+              <ClockWeatherWidget />
+            </div>
 
             {/* 中間書櫃／目錄主區 */}
             <main className="flex-1 min-w-0 w-full space-y-6">
@@ -1592,7 +1598,7 @@
                       </p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-8">
                       {filteredBooks.map((book) => {
                         const isDragging = draggedBookId === book.id;
                         const isSettling = settledBookId === book.id;
@@ -1708,11 +1714,6 @@
                 </div>
               )}
             </main>
-
-            {/* 右側時鐘與天氣小工具 */}
-            <div className="w-full lg:w-auto shrink-0 lg:sticky lg:top-24 flex justify-center">
-              <ClockWeatherWidget />
-            </div>
           </div>
 
           {renamingBook && (
