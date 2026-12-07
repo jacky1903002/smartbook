@@ -132,7 +132,7 @@
     .drop-zone-active {
       outline: 2px dashed #d97706;
       background-color: #fef3c7 !important;
-      transform: scale(1.04);
+      transform: scale(1.03);
     }
 
     /* 時鐘與天氣小工具樣式 */
@@ -146,7 +146,7 @@
       --w-accent-soft: rgba(56, 189, 248, 0.14);
       --w-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
       width: 100%;
-      max-width: 320px;
+      max-width: 300px;
       background: var(--w-surface);
       color: var(--w-text);
       border: 1px solid var(--w-border);
@@ -242,7 +242,7 @@
     }
 
     .clock-time {
-      font-size: 1.75rem;
+      font-size: 1.65rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.03em;
@@ -286,18 +286,18 @@
     }
 
     .weather-icon {
-      font-size: 1.7rem;
+      font-size: 1.65rem;
       line-height: 1;
     }
 
     .weather-temp {
-      font-size: 1.55rem;
+      font-size: 1.5rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
 
     .weather-desc {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--w-muted);
       text-align: right;
     }
@@ -305,7 +305,7 @@
     .weather-meta {
       display: flex;
       justify-content: space-between;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       color: var(--w-muted);
       border-top: 1px solid var(--w-border);
       padding-top: 8px;
@@ -440,7 +440,6 @@
 
     const pdfDocCache = new Map();
 
-    // 時鐘與天氣看板小工具元件
     function ClockWeatherWidget() {
       const [widgetTheme, setWidgetTheme] = useState(
         () => (localStorage.getItem(STORAGE_KEYS.theme) === "light" ? "light" : "dark")
@@ -1486,87 +1485,102 @@
           )}
 
           <div className="flex-1 max-w-7xl w-full mx-auto p-6 flex flex-col lg:flex-row items-start gap-6">
-            <main className="flex-1 w-full space-y-6">
-              <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-3">
-                <div className="flex flex-wrap justify-between items-center gap-3">
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="搜尋書名或分類..."
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-800 min-w-[240px]"
-                  />
+            {/* 左側書本分類欄（隨頁面上下捲動跟隨） */}
+            <aside className="w-full lg:w-60 shrink-0 lg:sticky lg:top-24 z-20 bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                <h2 className="text-xs font-extrabold text-amber-950 uppercase tracking-wider">
+                  🗂️ 書本分類
+                </h2>
+                <span className="text-[11px] text-amber-800/75 font-semibold">可拖曳放入</span>
+              </div>
 
-                  <form onSubmit={handleAddCategory} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      placeholder="新增分類名稱..."
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-800"
-                    />
-                    <button
-                      type="submit"
-                      className="px-3 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold"
+              <div className="flex lg:flex-col flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('All')}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex justify-between items-center ${
+                    categoryFilter === 'All'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <span>全部書本</span>
+                  <span>{books.length}</span>
+                </button>
+
+                {categories.map((cat) => {
+                  const count = books.filter((b) => (b.category || '未分類') === cat).length;
+                  const isActiveFilter = categoryFilter === cat;
+                  const isDropTarget = dragOverCategory === cat;
+                  return (
+                    <div
+                      key={cat}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOverCategory(cat);
+                      }}
+                      onDragLeave={() => setDragOverCategory(null)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const droppedId = e.dataTransfer.getData('text/plain') || draggedBookId;
+                        assignBookCategory(droppedId, cat);
+                        setDragOverCategory(null);
+                        setDraggedBookId(null);
+                      }}
+                      onClick={() => setCategoryFilter(cat)}
+                      className={`w-full cursor-pointer select-none px-3 py-2 rounded-xl text-xs font-bold border transition flex justify-between items-center ${
+                        isDropTarget
+                          ? 'drop-zone-active border-amber-600 text-amber-950'
+                          : isActiveFilter
+                          ? 'bg-amber-900 text-white border-amber-900 shadow-sm'
+                          : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
+                      }`}
+                      title="點擊篩選分類，或將書本拖曳至此完成分類"
                     >
-                      + 新增分類
-                    </button>
-                  </form>
-                </div>
+                      <span className="truncate">📁 {cat}</span>
+                      <span className="ml-2 shrink-0">({count})</span>
+                    </div>
+                  );
+                })}
+              </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    onClick={() => setCategoryFilter('All')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                      categoryFilter === 'All'
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    全部書本 ({books.length})
-                  </button>
+              <form onSubmit={handleAddCategory} className="pt-2 border-t border-amber-100 space-y-2">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="新增分類名稱..."
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-800"
+                />
+                <button
+                  type="submit"
+                  className="w-full px-3 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold transition"
+                >
+                  + 新增分類
+                </button>
+              </form>
+            </aside>
 
-                  {categories.map((cat) => {
-                    const count = books.filter((b) => (b.category || '未分類') === cat).length;
-                    const isActiveFilter = categoryFilter === cat;
-                    const isDropTarget = dragOverCategory === cat;
-                    return (
-                      <div
-                        key={cat}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setDragOverCategory(cat);
-                        }}
-                        onDragLeave={() => setDragOverCategory(null)}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const droppedId = e.dataTransfer.getData('text/plain') || draggedBookId;
-                          assignBookCategory(droppedId, cat);
-                          setDragOverCategory(null);
-                          setDraggedBookId(null);
-                        }}
-                        onClick={() => setCategoryFilter(cat)}
-                        className={`cursor-pointer select-none px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
-                          isDropTarget
-                            ? 'drop-zone-active border-amber-600 text-amber-950'
-                            : isActiveFilter
-                            ? 'bg-amber-900 text-white border-amber-900'
-                            : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
-                        }`}
-                        title="點擊篩選分類，或將書本拖曳至此完成分類"
-                      >
-                        📁 {cat} ({count})
-                      </div>
-                    );
-                  })}
+            {/* 中間書櫃／目錄主區 */}
+            <main className="flex-1 min-w-0 w-full space-y-6">
+              <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜尋書名或分類..."
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-800 flex-1 min-w-[220px]"
+                />
+                <div className="text-xs font-semibold text-slate-500">
+                  目前檢視：{categoryFilter === 'All' ? '全部書本' : categoryFilter}（{filteredBooks.length} 本）
                 </div>
               </div>
 
               {activeTab === 'shelf' && (
-                <div className="bg-[#EFE6D5] p-8 rounded-3xl border-4 border-[#C8B190] shadow-2xl">
+                <div className="bg-[#EFE6D5] p-6 md:p-8 rounded-3xl border-4 border-[#C8B190] shadow-2xl">
                   <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-bold text-amber-900/75 uppercase tracking-wider mb-6">
-                    <span>PDF SMART WOODEN BOOKSHELF • 單擊閱讀 PDF・雙擊更改書名・拖曳至上方分類</span>
-                    <span>來源資料夾：github.com/{GITHUB_OWNER}/{GITHUB_REPO}/tree/{GITHUB_BRANCH}/{GITHUB_FOLDER}</span>
+                    <span>PDF SMART WOODEN BOOKSHELF • 單擊閱讀・雙擊改名・拖曳至左側分類</span>
+                    <span>來源：github.com/{GITHUB_OWNER}/{GITHUB_REPO}/tree/{GITHUB_BRANCH}/{GITHUB_FOLDER}</span>
                   </div>
 
                   {filteredBooks.length === 0 ? (
@@ -1578,7 +1592,7 @@
                       </p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
                       {filteredBooks.map((book) => {
                         const isDragging = draggedBookId === book.id;
                         const isSettling = settledBookId === book.id;
@@ -1599,7 +1613,7 @@
                             onClick={() => openPdfReader(book)}
                             onDoubleClick={(e) => openRenameModal(e, book)}
                             className="book-3d-wrapper group relative cursor-pointer flex flex-col items-center"
-                            title="單擊開啟 PDF 閱讀｜雙擊修改書名｜拖曳至分類標籤"
+                            title="單擊開啟 PDF 閱讀｜雙擊修改書名｜拖曳至左側分類"
                           >
                             <div className="relative">
                               <div
@@ -1695,7 +1709,8 @@
               )}
             </main>
 
-            <div className="w-full lg:w-auto lg:sticky lg:top-24 flex justify-center">
+            {/* 右側時鐘與天氣小工具 */}
+            <div className="w-full lg:w-auto shrink-0 lg:sticky lg:top-24 flex justify-center">
               <ClockWeatherWidget />
             </div>
           </div>
@@ -1774,7 +1789,7 @@
                   </button>
                   <button
                     onClick={() => setZoomScale(2.5)}
-                    className="px-2 py-1 text-slate-300 hover:text-amber-300"
+                    className="px-2.5 py-1 text-slate-300 hover:text-amber-300"
                     title="重設為預設 250%"
                   >
                     {Math.round(zoomScale * 100)}%
