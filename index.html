@@ -413,6 +413,29 @@
         .trim()
         .toLowerCase();
 
+    // 依檔名進行由上而下的自然順序比較（支援中文與數字編號如 01、02、10）
+    const compareBooksByFilename = (a, b) => {
+      const nameA = String(a?.fileName || a?.title || '').trim();
+      const nameB = String(b?.fileName || b?.title || '').trim();
+      return nameA.localeCompare(nameB, 'zh-Hant', { numeric: true, sensitivity: 'base' });
+    };
+
+    // 針對已分類的書籍依分類分組並各別依檔名由上而下排序
+    const sortCategorizedBooksByFilename = (list = []) => {
+      const grouped = new Map();
+      list.forEach((book) => {
+        const cat = book.category || '未分類';
+        if (!grouped.has(cat)) grouped.set(cat, []);
+        grouped.get(cat).push(book);
+      });
+      const result = [];
+      grouped.forEach((items) => {
+        items.sort(compareBooksByFilename);
+        result.push(...items);
+      });
+      return result;
+    };
+
     const isLegacyMockBook = (item) => {
       if (!item) return true;
       if (LEGACY_MOCK_IDS.has(String(item.id || '').toLowerCase())) return true;
@@ -870,6 +893,10 @@
       const [isSyncingGithub, setIsSyncingGithub] = useState(false);
       const [statusBanner, setStatusBanner] = useState('');
 
+      // 選取刪除功能狀態
+      const [isSelectMode, setIsSelectMode] = useState(false);
+      const [selectedBookIds, setSelectedBookIds] = useState([]);
+
       const [draggedBookId, setDraggedBookId] = useState(null);
       const [settledBookId, setSettledBookId] = useState(null);
       const [dragOverCategory, setDragOverCategory] = useState(null);
@@ -907,7 +934,7 @@
             const data = snapshot.val();
             if (data) {
               const arr = Array.isArray(data) ? data : Object.values(data);
-              const cleaned = sanitizeAndDeduplicateBooks(arr);
+              const cleaned = sortCategorizedBooksByFilename(sanitizeAndDeduplicateBooks(arr));
               setBooks(cleaned);
               if (cleaned.length !== arr.length) {
                 userBooksRef.set(cleaned);
@@ -954,7 +981,7 @@
       };
 
       const saveBooksToDb = (nextBooks, shouldPersist = true) => {
-        const cleaned = sanitizeAndDeduplicateBooks(nextBooks);
+        const cleaned = sortCategorizedBooksByFilename(sanitizeAndDeduplicateBooks(nextBooks));
         setBooks(cleaned);
         if (user && shouldPersist) {
           const persistable = cleaned.map((b) => {
@@ -969,9 +996,52 @@
         }
       };
 
+      // 切換單本書的選取狀態
+      const toggleBookSelection = (bookId) => {
+        setSelectedBookIds((prev) =>
+          prev.includes(bookId) ? prev.filter((id) => id !== bookId) : [...prev, bookId]
+        );
+      };
+
+      // 刪除目前所選書籍
+      const handleDeleteSelectedBooks = () => {
+        if (selectedBookIds.length === 0) return;
+        if (!confirm(`確定要刪除已選取的 ${selectedBookIds.length} 本書籍嗎？`)) return;
+
+        const idSet = new Set(selectedBookIds);
+        const remaining = books.filter((b) => !idSet.has(b.id));
+        saveBooksToDb(remaining, true);
+
+        if (selectedBook && idSet.has(selectedBook.id)) {
+          setIsReaderOpen(false);
+          setSelectedBook(null);
+        }
+
+        const deletedCount = selectedBookIds.length;
+        setSelectedBookIds([]);
+        setIsSelectMode(false);
+        setStatusBanner(`已刪除所選的 ${deletedCount} 本書籍。`);
+      };
+
+      // 刪除單本書籍
+      const handleDeleteSingleBook = (e, book) => {
+        e.stopPropagation();
+        if (!confirm(`確定要刪除《${book.title}》嗎？`)) return;
+        const remaining = books.filter((b) => b.id !== book.id);
+        saveBooksToDb(remaining, true);
+        setSelectedBookIds((prev) => prev.filter((id) => id !== book.id));
+        if (selectedBook?.id === book.id) {
+          setIsReaderOpen(false);
+          setSelectedBook(null);
+        }
+        setStatusBanner(`已刪除《${book.title}》。`);
+      };
+
       const handleClearAllBooks = () => {
         if (!confirm('確定要清空書櫃中所有書籍（包含舊的預設假書）嗎？')) return;
         setBooks([]);
+        setSelectedBookIds([]);
+        setIsSelectMode(false);
         if (user) {
           db.ref(`users/${user.uid}/books`).set([]);
           setLastSaved(new Date());
@@ -1042,8 +1112,10 @@
               db.ref(`users/${user.uid}/books`).once('value', (snap) => {
                 const current = snap.val();
                 const list = Array.isArray(current) ? current : Object.values(current || {});
-                const next = sanitizeAndDeduplicateBooks(
-                  list.map((item) => (item.id === id ? { ...item, pdfBase64: base64 } : item))
+                const next = sortCategorizedBooksByFilename(
+                  sanitizeAndDeduplicateBooks(
+                    list.map((item) => (item.id === id ? { ...item, pdfBase64: base64 } : item))
+                  )
                 );
                 db.ref(`users/${user.uid}/books`).set(next);
               });
@@ -1053,7 +1125,7 @@
         }
 
         saveBooksToDb([...books, ...addedBooks]);
-        setStatusBanner(`已匯入 ${addedBooks.length} 本 PDF 電子書（並自動排除重複書名）。`);
+        setStatusBanner(`已匯入 ${addedBooks.length} 本 PDF 電子書（並依檔名自動排序）。`);
         if (fileInputRef.current) fileInputRef.current.value = '';
       };
 
@@ -1112,7 +1184,7 @@
           });
 
           const beforeCount = merged.length;
-          const finalBooks = sanitizeAndDeduplicateBooks(merged);
+          const finalBooks = sortCategorizedBooksByFilename(sanitizeAndDeduplicateBooks(merged));
           const removedDuplicates = beforeCount - finalBooks.length;
 
           saveBooksToDb(finalBooks);
@@ -1128,7 +1200,7 @@
 
       const handleDeduplicateNow = () => {
         const before = books.length;
-        const deduped = sanitizeAndDeduplicateBooks(books);
+        const deduped = sortCategorizedBooksByFilename(sanitizeAndDeduplicateBooks(books));
         saveBooksToDb(deduped);
         setStatusBanner(`已檢查書單，共移除 ${before - deduped.length} 本重複或假書（目前共 ${deduped.length} 本）。`);
       };
@@ -1143,16 +1215,18 @@
         if (user) db.ref(`users/${user.uid}/categories`).set(nextCats);
       };
 
+      // 將書籍指派到分類，並立即依檔名由上而下自動排序
       const assignBookCategory = (bookId, targetCategory) => {
         if (!bookId || !targetCategory) return;
         const updated = books.map((b) =>
           b.id === bookId ? { ...b, category: targetCategory } : b
         );
-        saveBooksToDb(updated);
+        const sorted = sortCategorizedBooksByFilename(updated);
+        saveBooksToDb(sorted);
         triggerBookSettle(bookId);
         const targetBook = books.find((b) => b.id === bookId);
         if (targetBook) {
-          setStatusBanner(`已將《${targetBook.title}》放下並分類至「${targetCategory}」。`);
+          setStatusBanner(`已將《${targetBook.title}》歸類至「${targetCategory}」，並依檔名自動排序。`);
         }
       };
 
@@ -1178,12 +1252,13 @@
       };
 
       const exportToExcel = () => {
-        const header = '\uFEFF序號,書名,分類,來源,目前頁數,總頁數,閱讀進度(%),建立日期\n';
+        const header = '\uFEFF序號,書名,檔名,分類,來源,目前頁數,總頁數,閱讀進度(%),建立日期\n';
         const rows = books
           .map((b, idx) =>
             [
               idx + 1,
               `"${String(b.title || '').replace(/"/g, '""')}"`,
+              `"${String(b.fileName || b.title || '').replace(/"/g, '""')}"`,
               `"${String(b.category || '未分類').replace(/"/g, '""')}"`,
               `"${String(b.sourceType || 'PDF').replace(/"/g, '""')}"`,
               b.currentPage || 1,
@@ -1298,15 +1373,35 @@
         return null;
       }, [selectedBook]);
 
+      // 篩選後，若處於特定分類（非全部），自動依照檔名由上而下排序
       const filteredBooks = useMemo(() => {
-        return books.filter((b) => {
+        const matched = books.filter((b) => {
           const matchSearch =
             (b.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (b.fileName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
             (b.category || '').toLowerCase().includes(searchQuery.toLowerCase());
           const matchCat = categoryFilter === 'All' || (b.category || '未分類') === categoryFilter;
           return matchSearch && matchCat;
         });
+
+        if (categoryFilter !== 'All') {
+          return [...matched].sort(compareBooksByFilename);
+        }
+        return sortCategorizedBooksByFilename(matched);
       }, [books, searchQuery, categoryFilter]);
+
+      const allFilteredSelected =
+        filteredBooks.length > 0 && filteredBooks.every((b) => selectedBookIds.includes(b.id));
+
+      const handleToggleSelectAllFiltered = () => {
+        if (allFilteredSelected) {
+          const filteredIdSet = new Set(filteredBooks.map((b) => b.id));
+          setSelectedBookIds((prev) => prev.filter((id) => !filteredIdSet.has(id)));
+        } else {
+          const combined = new Set([...selectedBookIds, ...filteredBooks.map((b) => b.id)]);
+          setSelectedBookIds(Array.from(combined));
+        }
+      };
 
       if (!user) {
         return (
@@ -1422,6 +1517,43 @@
                 >
                   🔄 {isSyncingGithub ? '讀取 GitHub 中...' : '一鍵讀取 GitHub PDF'}
                 </button>
+
+                {/* 選取刪除按鈕組 */}
+                <button
+                  onClick={() => {
+                    setIsSelectMode((prev) => {
+                      const next = !prev;
+                      if (!next) setSelectedBookIds([]);
+                      return next;
+                    });
+                  }}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                    isSelectMode
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
+                  }`}
+                >
+                  {isSelectMode ? '✖ 取消選取' : '☑️ 選取刪除'}
+                </button>
+
+                {isSelectMode && (
+                  <>
+                    <button
+                      onClick={handleToggleSelectAllFiltered}
+                      className="px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-xl text-xs font-bold transition"
+                    >
+                      {allFilteredSelected ? '取消全選' : `全選目前 (${filteredBooks.length})`}
+                    </button>
+                    <button
+                      onClick={handleDeleteSelectedBooks}
+                      disabled={selectedBookIds.length === 0}
+                      className="px-3.5 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold shadow transition"
+                    >
+                      🗑️ 刪除已選 ({selectedBookIds.length})
+                    </button>
+                  </>
+                )}
+
                 <button
                   onClick={handleDeduplicateNow}
                   className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-xl text-xs font-bold transition"
@@ -1432,7 +1564,7 @@
                   onClick={handleClearAllBooks}
                   className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition"
                 >
-                  🗑️ 清空書櫃／假書
+                  🗑️ 清空書櫃
                 </button>
                 <button
                   onClick={exportToExcel}
@@ -1493,7 +1625,7 @@
                   <h2 className="text-xs font-extrabold text-amber-950 uppercase tracking-wider">
                     🗂️ 書本分類
                   </h2>
-                  <span className="text-[11px] text-amber-800/75 font-semibold">可拖曳放入</span>
+                  <span className="text-[11px] text-amber-800/75 font-semibold">自動依檔名排序</span>
                 </div>
 
                 <div className="flex lg:flex-col flex-wrap gap-1.5">
@@ -1537,7 +1669,7 @@
                             ? 'bg-amber-900 text-white border-amber-900 shadow-sm'
                             : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
                         }`}
-                        title="點擊篩選分類，或將書本拖曳至此完成分類"
+                        title="點擊篩選分類，或將書本拖曳至此完成分類（自動依檔名由上而下排序）"
                       >
                         <span className="truncate">📁 {cat}</span>
                         <span className="ml-2 shrink-0">({count})</span>
@@ -1574,18 +1706,22 @@
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜尋書名或分類..."
+                  placeholder="搜尋書名、檔名或分類..."
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-800 flex-1 min-w-[220px]"
                 />
                 <div className="text-xs font-semibold text-slate-500">
-                  目前檢視：{categoryFilter === 'All' ? '全部書本' : categoryFilter}（{filteredBooks.length} 本）
+                  目前檢視：{categoryFilter === 'All' ? '全部書本' : categoryFilter}（{filteredBooks.length} 本・已依檔名由上而下排序）
                 </div>
               </div>
 
               {activeTab === 'shelf' && (
                 <div className="bg-[#EFE6D5] p-6 md:p-8 rounded-3xl border-4 border-[#C8B190] shadow-2xl">
                   <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-bold text-amber-900/75 uppercase tracking-wider mb-6">
-                    <span>PDF SMART WOODEN BOOKSHELF • 單擊閱讀・雙擊改名・拖曳至左側分類</span>
+                    <span>
+                      {isSelectMode
+                        ? '選取刪除模式 • 點擊書本勾選要刪除的書籍，再按上方「刪除已選」'
+                        : 'PDF SMART WOODEN BOOKSHELF • 單擊閱讀・雙擊改名・拖曳至左側分類'}
+                    </span>
                     <span>來源：github.com/{GITHUB_OWNER}/{GITHUB_REPO}/tree/{GITHUB_BRANCH}/{GITHUB_FOLDER}</span>
                   </div>
 
@@ -1602,11 +1738,13 @@
                       {filteredBooks.map((book) => {
                         const isDragging = draggedBookId === book.id;
                         const isSettling = settledBookId === book.id;
+                        const isChecked = selectedBookIds.includes(book.id);
                         return (
                           <div
                             key={book.id}
-                            draggable
+                            draggable={!isSelectMode}
                             onDragStart={(e) => {
+                              if (isSelectMode) return;
                               setDraggedBookId(book.id);
                               e.dataTransfer.setData('text/plain', book.id);
                             }}
@@ -1616,16 +1754,44 @@
                               setDragOverCategory(null);
                               if (releasedId) triggerBookSettle(releasedId);
                             }}
-                            onClick={() => openPdfReader(book)}
-                            onDoubleClick={(e) => openRenameModal(e, book)}
+                            onClick={() => {
+                              if (isSelectMode) toggleBookSelection(book.id);
+                              else openPdfReader(book);
+                            }}
+                            onDoubleClick={(e) => {
+                              if (!isSelectMode) openRenameModal(e, book);
+                            }}
                             className="book-3d-wrapper group relative cursor-pointer flex flex-col items-center"
-                            title="單擊開啟 PDF 閱讀｜雙擊修改書名｜拖曳至左側分類"
+                            title={
+                              isSelectMode
+                                ? '點擊勾選／取消勾選此書'
+                                : '單擊開啟 PDF 閱讀｜雙擊修改書名｜拖曳至左側分類'
+                            }
                           >
                             <div className="relative">
+                              {/* 選取刪除模式勾選框 */}
+                              {isSelectMode && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleBookSelection(book.id);
+                                  }}
+                                  className={`absolute -top-2.5 -left-2.5 z-30 w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-extrabold shadow-md transition ${
+                                    isChecked
+                                      ? 'bg-red-600 border-white text-white scale-110'
+                                      : 'bg-white border-slate-400 text-slate-500 hover:border-red-500'
+                                  }`}
+                                  title="勾選刪除"
+                                >
+                                  {isChecked ? '✓' : ''}
+                                </button>
+                              )}
+
                               <div
-                                className={`book-3d-card w-44 h-60 rounded-r-xl rounded-l-md bg-gradient-to-br ${book.coverColor} pl-6 pr-4 py-4 flex flex-col justify-between text-white border border-black/25 relative ${
-                                  isDragging ? 'is-dragging' : ''
-                                } ${isSettling ? 'book-settle-anim' : ''}`}
+                                className={`book-3d-card w-44 h-60 rounded-r-xl rounded-l-md bg-gradient-to-br ${book.coverColor} pl-6 pr-4 py-4 flex flex-col justify-between text-white border relative ${
+                                  isChecked ? 'ring-4 ring-red-500 border-red-300' : 'border-black/25'
+                                } ${isDragging ? 'is-dragging' : ''} ${isSettling ? 'book-settle-anim' : ''}`}
                               >
                                 <div className="flex justify-between items-start gap-1 z-10">
                                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/45 font-bold truncate">
@@ -1640,14 +1806,27 @@
                                   <h3 className="font-extrabold text-sm leading-snug break-words drop-shadow-sm">
                                     {book.title}
                                   </h3>
+                                  {book.fileName && book.fileName !== `${book.title}.pdf` && (
+                                    <p className="text-[9px] text-white/65 truncate mt-0.5">
+                                      檔名：{book.fileName}
+                                    </p>
+                                  )}
                                   <p className="text-[10px] text-white/75 mt-1">
-                                    {isDragging ? '正在拿取書本...' : '雙擊可重新命名'}
+                                    {isSelectMode
+                                      ? isChecked
+                                        ? '已選取（點擊取消）'
+                                        : '點擊勾選刪除'
+                                      : isDragging
+                                      ? '正在拿取書本...'
+                                      : '雙擊可重新命名'}
                                   </p>
                                 </div>
 
                                 <div className="z-10 pt-2 border-t border-white/20 flex justify-between items-center text-[10px]">
                                   <span>進度: {book.progress || 0}%</span>
-                                  <span className="underline font-bold">開啟 PDF</span>
+                                  <span className="underline font-bold">
+                                    {isSelectMode ? (isChecked ? '已勾選' : '選取') : '開啟 PDF'}
+                                  </span>
                                 </div>
                               </div>
                               <div className="book-pages-right" />
@@ -1669,47 +1848,100 @@
 
               {activeTab === 'catalog' && (
                 <div className="bg-white rounded-2xl border border-amber-200 p-6">
-                  <h3 className="font-bold text-slate-900 text-lg mb-4">PDF 電子書目錄清單（{filteredBooks.length} 本）</h3>
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+                    <h3 className="font-bold text-slate-900 text-lg">
+                      PDF 電子書目錄清單（{filteredBooks.length} 本・依檔名由上而下排序）
+                    </h3>
+                    {isSelectMode && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={handleToggleSelectAllFiltered}
+                          className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-lg text-xs font-bold"
+                        >
+                          {allFilteredSelected ? '取消全選' : '全選目前列表'}
+                        </button>
+                        <button
+                          onClick={handleDeleteSelectedBooks}
+                          disabled={selectedBookIds.length === 0}
+                          className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-lg text-xs font-bold"
+                        >
+                          🗑️ 刪除已選 ({selectedBookIds.length})
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="space-y-3">
-                    {filteredBooks.map((b) => (
-                      <div
-                        key={b.id}
-                        onDoubleClick={(e) => openRenameModal(e, b)}
-                        className="p-3.5 bg-slate-50 hover:bg-amber-50/60 rounded-xl flex flex-wrap justify-between items-center gap-3 border border-slate-100"
-                      >
-                        <div>
-                          <div className="font-bold text-sm text-slate-900">{b.title}</div>
-                          <div className="text-xs text-slate-500 mt-0.5">
-                            分類：{b.category || '未分類'} | 來源：{b.sourceType || 'PDF'} | 進度：{b.progress || 0}%（雙擊書列可改名）
+                    {filteredBooks.map((b) => {
+                      const isChecked = selectedBookIds.includes(b.id);
+                      return (
+                        <div
+                          key={b.id}
+                          onClick={() => {
+                            if (isSelectMode) toggleBookSelection(b.id);
+                          }}
+                          onDoubleClick={(e) => {
+                            if (!isSelectMode) openRenameModal(e, b);
+                          }}
+                          className={`p-3.5 rounded-xl flex flex-wrap justify-between items-center gap-3 border transition ${
+                            isChecked
+                              ? 'bg-red-50/70 border-red-300'
+                              : 'bg-slate-50 hover:bg-amber-50/60 border-slate-100'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {
+                                if (!isSelectMode) setIsSelectMode(true);
+                                toggleBookSelection(b.id);
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-4 h-4 accent-red-600 rounded cursor-pointer shrink-0"
+                              title="勾選刪除"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm text-slate-900 truncate">{b.title}</div>
+                              <div className="text-xs text-slate-500 mt-0.5">
+                                檔名：{b.fileName || `${b.title}.pdf`} | 分類：{b.category || '未分類'} | 來源：{b.sourceType || 'PDF'} | 進度：{b.progress || 0}%
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={b.category || '未分類'}
+                              onChange={(e) => assignBookCategory(b.id, e.target.value)}
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold"
+                            >
+                              {categories.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              onClick={(e) => openRenameModal(e, b)}
+                              className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-bold"
+                            >
+                              改名
+                            </button>
+                            <button
+                              onClick={(e) => handleDeleteSingleBook(e, b)}
+                              className="px-3 py-1.5 bg-red-100 hover:bg-red-600 text-red-700 hover:text-white rounded-lg text-xs font-bold transition"
+                            >
+                              刪除
+                            </button>
+                            <button
+                              onClick={() => openPdfReader(b)}
+                              className="px-3.5 py-1.5 bg-amber-900 hover:bg-amber-950 text-white rounded-lg text-xs font-bold"
+                            >
+                              全螢幕閱讀
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={b.category || '未分類'}
-                            onChange={(e) => assignBookCategory(b.id, e.target.value)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold"
-                          >
-                            {categories.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            onClick={(e) => openRenameModal(e, b)}
-                            className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-bold"
-                          >
-                            改名
-                          </button>
-                          <button
-                            onClick={() => openPdfReader(b)}
-                            className="px-3.5 py-1.5 bg-amber-900 hover:bg-amber-950 text-white rounded-lg text-xs font-bold"
-                          >
-                            全螢幕閱讀
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
